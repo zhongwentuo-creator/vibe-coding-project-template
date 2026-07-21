@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Voice Reader</title>
+  <style>
+    :root {
+      --canvas: #f7f9fa;
+      --surface: #ffffff;
+      --surface-muted: #f2f5f5;
+      --ink: #172126;
+      --muted: #758086;
+      --muted-weak: #98a1a5;
+      --border: #e4e9e9;
+      --border-strong: #cfd9d9;
+      --accent: #087f7b;
+      --accent-strong: #056c68;
+      --accent-soft: #e2f2f0;
+      --danger: #bc4339;
+      --shadow-soft: 0 16px 36px rgba(26, 45, 48, .06), 0 2px 5px rgba(26, 45, 48, .035);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+      background: var(--canvas);
+      color: var(--ink);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      line-height: 1.6;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 20px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    main {
+      flex: 1;
+      width: 100%;
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+    }
+
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+      margin-bottom: 8px;
+      letter-spacing: 0.02em;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 140px;
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 15px;
+      line-height: 1.7;
+      resize: vertical;
+      outline: none;
+      font-family: inherit;
+      color: var(--ink);
+      background: var(--surface);
+    }
+
+    textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    textarea::placeholder {
+      color: var(--muted-weak);
+    }
+
+    .translation-box {
+      min-height: 80px;
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface-muted);
+      font-size: 15px;
+      line-height: 1.7;
+      color: var(--ink);
+      white-space: pre-wrap;
+    }
+
+    .translation-box:empty::before {
+      content: "翻译结果将显示在这里";
+      color: var(--muted-weak);
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 12px;
+      align-items: center;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 9px 16px;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s, box-shadow 0.15s;
+      min-height: 36px;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-strong);
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--ink);
+      border: 1px solid var(--border);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: var(--surface-muted);
+    }
+
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn-icon {
+      width: 36px;
+      height: 36px;
+      padding: 0;
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .btn-icon:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .toggle input {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--accent);
+    }
+
+    .status {
+      font-size: 13px;
+      color: var(--muted);
+      min-height: 20px;
+    }
+
+    .status.error { color: var(--danger); }
+
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(23, 33, 38, 0.35);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+
+    .modal-overlay.open { display: flex; }
+
+    .modal {
+      background: var(--surface);
+      border-radius: 12px;
+      width: 100%;
+      max-width: 520px;
+      max-height: 90vh;
+      overflow: auto;
+      box-shadow: var(--shadow-soft);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .modal-header h2 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .modal-body {
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field label { margin: 0; }
+
+    .field input,
+    .field select {
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 14px;
+      outline: none;
+      font-family: inherit;
+      color: var(--ink);
+      background: var(--surface);
+    }
+
+    .field input:focus,
+    .field select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .hint {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .warning {
+      background: #fffbeb;
+      border: 1px solid #fcd34d;
+      color: #92400e;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      padding: 16px 20px;
+      border-top: 1px solid var(--border);
+    }
+
+    @media (max-width: 640px) {
+      main { padding: 12px; }
+      .card { padding: 14px; }
+      .toolbar { gap: 8px; }
+      .btn { flex: 1; min-width: 120px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-dot"></div>
+      Voice Reader
+    </div>
+    <button class="btn-icon" id="btnSettings" title="设置" aria-label="设置">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="3"></circle>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+      </svg>
+    </button>
+  </header>
+
+  <main>
+    <div class="card">
+      <label for="inputText">英文原文</label>
+      <textarea id="inputText" placeholder="粘贴或输入要朗读的英文..."></textarea>
+      <div class="toolbar">
+        <button class="btn btn-primary" id="btnReadSource">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          朗读原文
+        </button>
+        <button class="btn btn-secondary" id="btnReadTarget">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          </svg>
+          朗读译文
+        </button>
+        <button class="btn btn-secondary" id="btnStop">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="6" y="6" width="12" height="12" rx="2"></rect>
+          </svg>
+          停止
+        </button>
+        <label class="toggle">
+          <input type="checkbox" id="autoRead">
+          输入后自动朗读
+        </label>
+      </div>
+    </div>
+
+    <div class="card">
+      <label>中文翻译</label>
+      <div class="translation-box" id="translationBox"></div>
+      <div class="toolbar">
+        <button class="btn btn-secondary" id="btnTranslate">立即翻译</button>
+      </div>
+    </div>
+
+    <div class="status" id="status">准备就绪</div>
+  </main>
+
+  <div class="modal-overlay" id="modalOverlay">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>设置</h2>
+        <button class="btn-icon" id="btnCloseSettings" aria-label="关闭">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="warning">API Key 仅保存在浏览器本地，不会上传到任何服务器。</div>
+
+        <div class="field">
+          <label for="provider">TTS 服务</label>
+          <select id="provider">
+            <option value="browser">浏览器内置语音（无需 Key）</option>
+            <option value="openai">OpenAI TTS</option>
+            <option value="doubao">豆包 / 自定义接口</option>
+          </select>
+        </div>
+
+        <div class="field" id="fieldKey">
+          <label for="apiKey">API Key</label>
+          <input type="password" id="apiKey" placeholder="sk-... 或你的 Key">
+        </div>
+
+        <div id="openaiFields">
+          <div class="field">
+            <label for="baseUrl">Base URL</label>
+            <input type="text" id="baseUrl" placeholder="https://api.openai.com/v1">
+          </div>
+          <div class="field">
+            <label for="model">模型 / Voice</label>
+            <input type="text" id="model" placeholder="tts-1">
+          </div>
+        </div>
+
+        <div id="doubaoFields" style="display:none;">
+          <div class="field">
+            <label for="doubaoEndpoint">接口地址</label>
+            <input type="text" id="doubaoEndpoint" placeholder="https://openspeech.bytedance.com/api/v1/tts">
+          </div>
+          <div class="field">
+            <label for="doubaoVoice">音色（voice_type）</label>
+            <input type="text" id="doubaoVoice" placeholder="如 BV001_streaming">
+          </div>
+        </div>
+
+        <div class="hint" id="providerHint">浏览器内置语音：使用系统语音合成，免费但音色因系统而异。</div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" id="btnCancel">取消</button>
+        <button class="btn btn-primary" id="btnSave">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+
+    const inputText = $('inputText');
+    const translationBox = $('translationBox');
+    const btnReadSource = $('btnReadSource');
+    const btnReadTarget = $('btnReadTarget');
+    const btnStop = $('btnStop');
+    const btnTranslate = $('btnTranslate');
+    const autoRead = $('autoRead');
+    const status = $('status');
+    const modalOverlay = $('modalOverlay');
+    const provider = $('provider');
+    const apiKey = $('apiKey');
+    const baseUrl = $('baseUrl');
+    const model = $('model');
+    const doubaoEndpoint = $('doubaoEndpoint');
+    const doubaoVoice = $('doubaoVoice');
+    const providerHint = $('providerHint');
+    const openaiFields = $('openaiFields');
+    const doubaoFields = $('doubaoFields');
+
+    let currentAudio = null;
+    let debounceTimer = null;
+    let abortController = null;
+
+    const defaultSettings = {
+      provider: 'browser',
+      apiKey: '',
+      baseUrl: 'https://api.openai.com/v1',
+      model: 'tts-1',
+      doubaoEndpoint: '',
+      doubaoVoice: '',
+      autoRead: false
+    };
+
+    function loadSettings() {
+      try {
+        const saved = localStorage.getItem('voiceReaderSettings');
+        return saved ? { ...defaultSettings, ...JSON.parse(saved) } : { ...defaultSettings };
+      } catch {
+        return { ...defaultSettings };
+      }
+    }
+
+    function saveSettingsToStorage(s) {
+      localStorage.setItem('voiceReaderSettings', JSON.stringify(s));
+    }
+
+    let settings = loadSettings();
+
+    function applySettingsToUI() {
+      provider.value = settings.provider;
+      apiKey.value = settings.apiKey;
+      baseUrl.value = settings.baseUrl;
+      model.value = settings.model;
+      doubaoEndpoint.value = settings.doubaoEndpoint;
+      doubaoVoice.value = settings.doubaoVoice;
+      autoRead.checked = settings.autoRead;
+      updateProviderUI();
+    }
+
+    function updateProviderUI() {
+      const p = provider.value;
+      const isBrowser = p === 'browser';
+      const isDoubao = p === 'doubao';
+      $('fieldKey').style.display = isBrowser ? 'none' : 'flex';
+      openaiFields.style.display = isDoubao ? 'none' : 'flex';
+      doubaoFields.style.display = isDoubao ? 'flex' : 'none';
+
+      if (isBrowser) {
+        providerHint.textContent = '浏览器内置语音：使用系统语音合成，免费但音色因系统而异。';
+      } else if (isDoubao) {
+        providerHint.textContent = '豆包 / 自定义：需填写完整接口地址、音色等参数。请按你的控制台文档配置。';
+      } else {
+        providerHint.textContent = 'OpenAI TTS：POST /audio/speech，返回 MP3。模型可选 tts-1、tts-1-hd。';
+      }
+    }
+
+    function setStatus(msg, isError = false) {
+      status.textContent = msg;
+      status.classList.toggle('error', isError);
+    }
+
+    function stopAudio() {
+      if (currentAudio) {
+        currentAudio.pause();
+        currentAudio = null;
+      }
+      if (window.speechSynthesis) window.speechSynthesis.cancel();
+      if (abortController) {
+        abortController.abort();
+        abortController = null;
+      }
+    }
+
+    async function speakWithBrowser(text, lang = 'en-US') {
+      if (!window.speechSynthesis) throw new Error('当前浏览器不支持语音合成');
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = lang;
+      u.rate = 0.95;
+      return new Promise((resolve, reject) => {
+        u.onend = resolve;
+        u.onerror = e => reject(new Error('语音合成失败：' + e.error));
+        window.speechSynthesis.speak(u);
+      });
+    }
+
+    async function speakWithOpenAI(text) {
+      const key = settings.apiKey;
+      if (!key) throw new Error('请先在设置中填写 API Key');
+      const url = settings.baseUrl.replace(/\/$/, '') + '/audio/speech';
+      abortController = new AbortController();
+      const res = await fetch(url, {
+        method: 'POST',
+        signal: abortController.signal,
+        headers: {
+          'Authorization': `Bearer ${key}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          model: settings.model || 'tts-1',
+          input: text,
+          voice: 'alloy'
+        })
+      });
+      if (!res.ok) {
+        const err = await res.text().catch(() => '未知错误');
+        throw new Error(`TTS 请求失败 (${res.status})`);
+      }
+      playAudio(await res.blob());
+    }
+
+    async function speakWithDoubao(text) {
+      const key = settings.apiKey;
+      if (!key) throw new Error('请先在设置中填写 API Key');
+      const endpoint = settings.doubaoEndpoint;
+      if (!endpoint) throw new Error('请先在设置中填写豆包接口地址');
+
+      abortController = new AbortController();
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        signal: abortController.signal,
+        headers: {
+          'Authorization': `Bearer ${key}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          text,
+          voice_type: settings.doubaoVoice || undefined
+        })
+      });
+
+      if (!res.ok) {
+        const err = await res.text().catch(() => '未知错误');
+        throw new Error(`豆包 TTS 请求失败 (${res.status})`);
+      }
+
+      const contentType = res.headers.get('content-type') || '';
+      if (contentType.includes('audio')) {
+        playAudio(await res.blob());
+      } else {
+        const data = await res.json();
+        const audioBase64 = data.data || data.audio || data.result;
+        if (!audioBase64) throw new Error('无法从响应中提取音频');
+        const binary = atob(audioBase64);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        playAudio(new Blob([bytes], { type: 'audio/mp3' }));
+      }
+    }
+
+    function playAudio(blob) {
+      stopAudio();
+      const url = URL.createObjectURL(blob);
+      currentAudio = new Audio(url);
+      currentAudio.play();
+      currentAudio.onended = () => {
+        URL.revokeObjectURL(url);
+        currentAudio = null;
+        setStatus('朗读完成');
+      };
+      currentAudio.onerror = () => {
+        URL.revokeObjectURL(url);
+        currentAudio = null;
+        setStatus('播放失败', true);
+      };
+    }
+
+    async function speak(text, isChinese = false) {
+      if (!text.trim()) {
+        setStatus('请先输入文本', true);
+        return;
+      }
+      setStatus('正在朗读...');
+      try {
+        if (settings.provider === 'browser') {
+          await speakWithBrowser(text, isChinese ? 'zh-CN' : 'en-US');
+          setStatus('朗读完成');
+        } else if (settings.provider === 'doubao') {
+          await speakWithDoubao(text);
+        } else {
+          await speakWithOpenAI(text);
+        }
+      } catch (e) {
+        setStatus(e.message, true);
+      }
+    }
+
+    async function translate(text) {
+      if (!text.trim()) {
+        translationBox.textContent = '';
+        return;
+      }
+      if (settings.provider === 'browser' || !settings.apiKey) {
+        translationBox.textContent = '（未配置翻译 API，请在设置中填写 Key）';
+        return;
+      }
+      setStatus('正在翻译...');
+      try {
+        const url = settings.baseUrl.replace(/\/$/, '') + '/chat/completions';
+        abortController = new AbortController();
+        const res = await fetch(url, {
+          method: 'POST',
+          signal: abortController.signal,
+          headers: {
+            'Authorization': `Bearer ${settings.apiKey}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            model: settings.model || 'gpt-4o-mini',
+            messages: [
+              { role: 'system', content: '将用户输入的英文翻译成简洁自然的中文，只输出翻译结果，不解释。' },
+              { role: 'user', content: text }
+            ],
+            temperature: 0.3
+          })
+        });
+        if (!res.ok) {
+          throw new Error(`翻译请求失败 (${res.status})`);
+        }
+        const data = await res.json();
+        translationBox.textContent = data.choices?.[0]?.message?.content?.trim() || '';
+        setStatus('翻译完成');
+      } catch (e) {
+        translationBox.textContent = '';
+        setStatus(e.message, true);
+      }
+    }
+
+    btnReadSource.addEventListener('click', () => speak(inputText.value, false));
+    btnReadTarget.addEventListener('click', () => {
+      const text = translationBox.textContent.trim();
+      if (!text || text === '（未配置翻译 API，请在设置中填写 Key）') {
+        setStatus('暂无译文可朗读', true);
+        return;
+      }
+      speak(text, true);
+    });
+    btnStop.addEventListener('click', () => {
+      stopAudio();
+      setStatus('已停止');
+    });
+    btnTranslate.addEventListener('click', () => translate(inputText.value));
+
+    inputText.addEventListener('input', () => {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        translate(inputText.value);
+        if (settings.autoRead) speak(inputText.value, false);
+      }, 800);
+    });
+
+    $('btnSettings').addEventListener('click', () => {
+      applySettingsToUI();
+      modalOverlay.classList.add('open');
+    });
+
+    function closeModal() {
+      modalOverlay.classList.remove('open');
+    }
+
+    $('btnCloseSettings').addEventListener('click', closeModal);
+    $('btnCancel').addEventListener('click', closeModal);
+
+    $('btnSave').addEventListener('click', () => {
+      settings = {
+        provider: provider.value,
+        apiKey: apiKey.value.trim(),
+        baseUrl: baseUrl.value.trim(),
+        model: model.value.trim(),
+        doubaoEndpoint: doubaoEndpoint.value.trim(),
+        doubaoVoice: doubaoVoice.value.trim(),
+        autoRead: autoRead.checked
+      };
+      saveSettingsToStorage(settings);
+      closeModal();
+      setStatus('设置已保存');
+    });
+
+    provider.addEventListener('change', updateProviderUI);
+    modalOverlay.addEventListener('click', e => { if (e.target === modalOverlay) closeModal(); });
+
+    applySettingsToUI();
+    setStatus('准备就绪');
+  </script>
+</body>
+</html>

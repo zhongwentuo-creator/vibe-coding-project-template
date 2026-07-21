@@ -1,0 +1,19 @@
+name: 提交案例
+description: 分享你用这套模板完成的真实项目
+body:
+  - type: input
+    id: project_name
+    attributes:
+      label: 项目名称
+  - type: textarea
+    id: description
+    attributes:
+      label: 项目简介
+  - type: input
+    id: repo_url
+    attributes:
+      label: 仓库链接（可选）
+  - type: textarea
+    id: lessons
+    attributes:
+      label: 使用这套模板的心得或踩坑

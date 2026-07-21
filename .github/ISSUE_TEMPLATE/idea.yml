@@ -1,0 +1,21 @@
+name: 新想法
+description: 分享一个可以用这套模板实现的项目想法
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 解决什么问题
+      placeholder: 描述用户的痛点
+  - type: textarea
+    id: approach
+    attributes:
+      label: 初步思路
+      placeholder: 你会怎么拆分这个项目的 SPEC / SDD？
+  - type: dropdown
+    id: stage
+    attributes:
+      label: 当前阶段
+      options:
+        - 想法阶段
+        - 正在验证
+        - 已跑通 MVP
